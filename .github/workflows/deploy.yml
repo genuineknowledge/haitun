@@ -1,28 +1,23 @@
-# GitHub Actions：push 到 main 时自动构建 Hugo 并部署到 GitHub Pages
-name: Deploy Hugo site to Pages
+# 海豚页不再单独发布 Pages，统一由主站 genuineknowledge/genuineknowledge.github.io
+# 构建并发布到 https://www.genuineknowledge.cn/haitun/。
+# PR：只做构建检查；push 到 main：构建检查通过后触发主站部署。
+name: Build check and trigger main site deploy
 
 on:
   push:
     branches: ["main"]
-  workflow_dispatch:   # 允许在 Actions 页面手动触发
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
 
-# 授予 GITHUB_TOKEN 部署 Pages 所需权限
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-# 同一时间只跑一个部署
-concurrency:
-  group: "pages"
-  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - name: 拉取代码
-        # 升级至 v6，原生 Node24 运行，消除警告
         uses: actions/checkout@v6
         with:
           submodules: recursive
@@ -34,33 +29,15 @@ jobs:
           hugo-version: "0.163.3"
           extended: true
 
-      - name: 配置 Pages
-        id: pages
-        # 升级至 v6，适配 Node24
-        uses: actions/configure-pages@v6
-        with:
-          # 仓库未手动开启 Pages 时，自动启用（避免 "Get Pages site failed"）
-          enablement: true
+      - name: 构建检查
+        run: hugo --gc --minify --baseURL "https://www.genuineknowledge.cn/haitun/"
 
-      - name: 构建站点
-        # baseURL 由 Pages 自动注入，确保资源路径正确
-        run: hugo --gc --minify --baseURL "${{ steps.pages.outputs.base_url }}/"
-
-      - name: 上传构建产物
-        # upload-pages-artifact v3 本身基于 Node24，无需改动
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: ./public
-
-  deploy:
+  trigger-main-deploy:
     needs: build
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: 部署到 GitHub Pages
-        id: deployment
-        # deploy-pages@v4 原生兼容 Node24，无需改动
-        uses: actions/deploy-pages@v4
+      - name: 触发主站部署
+        env:
+          GH_TOKEN: ${{ secrets.SITE_DEPLOY_TOKEN }}
+        run: gh workflow run hugo-deploy.yml -R genuineknowledge/genuineknowledge.github.io --ref main
