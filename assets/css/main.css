@@ -1055,14 +1055,6 @@ html[lang^="en"] .word-rotator {
   margin-top: 18px;
   text-align: center;
 }
-.download-verify-note {
-  margin: 14px auto 0;
-  max-width: 640px;
-  font-size: 13px;
-  line-height: 1.6;
-  color: #64748b;
-  text-align: center;
-}
 .free-text {
   display: inline-block;
   margin-top: 8px;
